@@ -1113,19 +1113,13 @@ set found to false
 
 if application "iTerm" is running then
   set targetSessionName to ""
+  -- First: locate the target without activating
   tell application "iTerm"
-    activate
     repeat with w in windows
       repeat with t in tabs of w
         repeat with s in sessions of t
           try
             if tty of s is targetTty then
-              try
-                if miniaturized of w then set miniaturized of w to false
-              end try
-              tell s to select
-              tell t to select
-              tell w to select
               try
                 set targetSessionName to name of s
               end try
@@ -1139,7 +1133,27 @@ if application "iTerm" is running then
       if found then exit repeat
     end repeat
   end tell
+  -- Only when target is in iTerm: activate + select + raise
   if found then
+    tell application "iTerm"
+      activate
+      repeat with w in windows
+        repeat with t in tabs of w
+          repeat with s in sessions of t
+            try
+              if tty of s is targetTty then
+                try
+                  if miniaturized of w then set miniaturized of w to false
+                end try
+                tell s to select
+                tell t to select
+                tell w to select
+              end if
+            end try
+          end repeat
+        end repeat
+      end repeat
+    end tell
     delay 0.08
     try
       tell application "System Events"
@@ -1156,28 +1170,11 @@ if application "iTerm" is running then
         end tell
       end tell
     end try
-    try
-      tell application "iTerm"
-        repeat with w in windows
-          repeat with t in tabs of w
-            repeat with s in sessions of t
-              try
-                if tty of s is targetTty then
-                  tell w to select
-                  tell t to select
-                  tell s to select
-                end if
-              end try
-            end repeat
-          end repeat
-        end repeat
-      end tell
-    end try
   end if
 end if
 
 if not found and application "Terminal" is running then
-  set targetTitle to ""
+  set targetWinName to ""
   tell application "Terminal"
     repeat with w in windows
       repeat with t in tabs of w
@@ -1185,14 +1182,8 @@ if not found and application "Terminal" is running then
           if tty of t is targetTty then
             set selected of t to true
             try
-              set ct to custom title of t
-              if ct is not missing value and ct is not "" then set targetTitle to ct
+              set targetWinName to name of w
             end try
-            if targetTitle is "" then
-              try
-                set targetTitle to name of w
-              end try
-            end if
             set found to true
             exit repeat
           end if
@@ -1203,18 +1194,42 @@ if not found and application "Terminal" is running then
     if found then activate
   end tell
   if found then
+    -- Strip trailing " — 213×74" size suffix that varies between Terminal and System Events
+    set prefixKey to targetWinName
+    try
+      set dashPos to offset of " — " in targetWinName
+      if dashPos > 0 then
+        -- Use cwd-basename + " — " as a stable, unique-per-window key
+        set prefixKey to (text 1 thru (dashPos + 2) of targetWinName)
+      end if
+    end try
+    delay 0.05
     try
       tell application "System Events"
         tell process "Terminal"
           set frontmost to true
+          set matched to false
+          -- First try exact match on full name
           repeat with sw in windows
             try
-              if (targetTitle is not "") and ((name of sw) contains targetTitle) then
+              if (name of sw) is targetWinName then
                 perform action "AXRaise" of sw
+                set matched to true
                 exit repeat
               end if
             end try
           end repeat
+          -- Fallback: starts-with the cwd-basename prefix
+          if not matched then
+            repeat with sw in windows
+              try
+                if (prefixKey is not "") and ((name of sw) starts with prefixKey) then
+                  perform action "AXRaise" of sw
+                  exit repeat
+                end if
+              end try
+            end repeat
+          end if
         end tell
       end tell
     end try
