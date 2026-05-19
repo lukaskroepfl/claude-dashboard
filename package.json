@@ -1,0 +1,25 @@
+{
+  "name": "claude-dashboard",
+  "version": "0.1.0",
+  "description": "Zero-dependency macOS dashboard for monitoring multiple Claude Code sessions across repos",
+  "main": "server.js",
+  "bin": {
+    "claude-dashboard": "./server.js"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "os": ["darwin"],
+  "keywords": [
+    "claude",
+    "claude-code",
+    "dashboard",
+    "monitoring",
+    "macos",
+    "iterm"
+  ],
+  "license": "MIT"
+}
